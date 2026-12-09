@@ -1,4 +1,4 @@
-import type { AppConfig, AppState, BookEntry } from "../types.ts";
+import type { AppConfig, AppState, BookEntry, Library } from "../types.ts";
 import type { PageInfo } from "../util/pagination.ts";
 
 /** Escape text for safe HTML output. */
@@ -119,70 +119,20 @@ function renderPagination(basePath: string, info: PageInfo): string {
   return `<nav class="pagination">${links.join(" ")}</nav>`;
 }
 
-/** Render the main landing page. */
-export function renderLandingPage(config: AppConfig, state: AppState): string {
-  const libraries = state.libraries
-    .map((library) => `<li><a href="/library/${encodeURIComponent(library.slug)}">${escapeHtml(library.name)}</a></li>`)
-    .join("\n");
-
-  return `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>bun-opds-server</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; line-height: 1.45; }
-    .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
-    .panel { border: 1px solid #ddd; border-radius: 12px; padding: 1rem; }
-    code { background: #f4f4f4; padding: 0.1rem 0.3rem; border-radius: 4px; }
-  </style>
-</head>
-<body>
-  <h1>bun-opds-server</h1>
-  <p>Read-only OPDS server for multiple Calibre libraries.</p>
-  <div class="grid">
-    <section class="panel">
-      <h2>Feeds</h2>
-      <ul>
-        <li><a href="/opds">Root OPDS feed</a></li>
-        <li><a href="/opds/recent">Recent additions</a></li>
-        <li><a href="/opds/updated">Recently updated</a></li>
-        <li><a href="/opds/search?q=dune">Search example</a></li>
-      </ul>
-    </section>
-    <section class="panel">
-      <h2>Libraries</h2>
-      <ul>${libraries}</ul>
-    </section>
-    <section class="panel">
-      <h2>Server</h2>
-      <ul>
-        <li><strong>Libraries:</strong> ${state.libraries.length}</li>
-        <li><strong>Books:</strong> ${state.books.length}</li>
-        <li><strong>Base URL:</strong> <code>${escapeHtml(config.baseUrl)}</code></li>
-        <li><strong>Last refresh:</strong> ${escapeHtml(state.refreshedAt || "unknown")}</li>
-      </ul>
-    </section>
-  </div>
-</body>
-</html>`;
-}
-
-/** Render a minimal HTML browse page with constrained covers and download links. */
-export function renderBookListPage(title: string, entries: BookEntry[], info: PageInfo, basePath: string): string {
-  const cards = entries.map((entry) => renderBookCard(entry)).join("\n");
-  return `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${escapeHtml(title)}</title>
-  <style>
+const STYLES = `
     body { font-family: system-ui, sans-serif; max-width: 1200px; margin: 2rem auto; padding: 0 1rem; line-height: 1.45; }
     a { color: #0b63ce; text-decoration: none; }
     a:hover { text-decoration: underline; }
-    .topnav { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    code { background: #f4f4f4; padding: 0.1rem 0.3rem; border-radius: 4px; }
+    .site-header { border-bottom: 1px solid #ddd; padding-bottom: 0.75rem; margin-bottom: 1rem; }
+    .topnav { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.5rem; }
+    .topnav .brand { font-weight: 600; }
+    .libnav { display: flex; gap: 0.75rem; flex-wrap: wrap; font-size: 0.95rem; margin-bottom: 0.5rem; }
+    .libnav a[aria-current="page"], .topnav a[aria-current="page"] { font-weight: 600; color: #222; }
+    .search input { min-width: 260px; padding: 0.5rem; }
+    .search button { padding: 0.5rem 0.8rem; }
+    .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+    .panel { border: 1px solid #ddd; border-radius: 12px; padding: 1rem; }
     .books { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
     .book-card { display: grid; grid-template-columns: 110px 1fr; gap: 1rem; border: 1px solid #ddd; border-radius: 12px; padding: 1rem; align-items: start; }
     .cover { width: 96px; max-height: 144px; object-fit: cover; border-radius: 6px; border: 1px solid #ccc; background: #f5f5f5; }
@@ -193,27 +143,105 @@ export function renderBookListPage(title: string, entries: BookEntry[], info: Pa
     .summary { margin: 0 0 0.75rem; color: #444; font-size: 0.95rem; }
     .actions { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0; }
     .pagination { display: flex; gap: 0.75rem; align-items: center; margin: 1rem 0 1.5rem; }
-    .search { margin-bottom: 1rem; }
-    .search input { min-width: 260px; padding: 0.5rem; }
-    .search button { padding: 0.5rem 0.8rem; }
-  </style>
+`;
+
+function navLink(href: string, label: string, currentPath: string): string {
+  const current = href === currentPath ? ' aria-current="page"' : "";
+  return `<a href="${href}"${current}>${escapeHtml(label)}</a>`;
+}
+
+/** Shared header used by every HTML page so navigation is identical everywhere. */
+function renderHeader(libraries: Library[], currentPath: string, query = ""): string {
+  const libraryLinks = libraries
+    .map((library) => navLink(`/library/${encodeURIComponent(library.slug)}`, library.name, currentPath))
+    .join("\n      ");
+  return `<header class="site-header">
+    <nav class="topnav">
+      ${navLink("/", "Home", currentPath)}
+      ${navLink("/browse/recent", "Recent", currentPath)}
+      ${navLink("/browse/updated", "Updated", currentPath)}
+      <a href="/opds">OPDS feed</a>
+    </nav>
+    ${libraries.length ? `<nav class="libnav" aria-label="Libraries">\n      ${libraryLinks}\n    </nav>` : ""}
+    <form class="search" method="get" action="/search">
+      <input type="search" name="q" value="${escapeHtml(query)}" placeholder="Search title, author, library" />
+      <button type="submit">Search</button>
+    </form>
+  </header>`;
+}
+
+function renderPage(title: string, header: string, body: string): string {
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${escapeHtml(title)}</title>
+  <link rel="alternate" type="application/atom+xml;profile=opds-catalog;kind=navigation" href="/opds" title="OPDS catalog" />
+  <style>${STYLES}  </style>
 </head>
 <body>
-  <nav class="topnav">
-    <a href="/">Home</a>
-    <a href="/browse/recent">Recent</a>
-    <a href="/browse/updated">Updated</a>
-  </nav>
-  <h1>${escapeHtml(title)}</h1>
-  <form class="search" method="get" action="/search">
-    <input type="search" name="q" placeholder="Search title, author, library" />
-    <button type="submit">Search</button>
-  </form>
+  ${header}
+${body}
+</body>
+</html>`;
+}
+
+/** Render the main landing page. */
+export function renderLandingPage(config: AppConfig, state: AppState): string {
+  const libraries = state.libraries
+    .map((library) => `<li><a href="/library/${encodeURIComponent(library.slug)}">${escapeHtml(library.name)}</a></li>`)
+    .join("\n");
+
+  return renderPage("bun-opds-server", renderHeader(state.libraries, "/"), `  <h1>bun-opds-server</h1>
+  <p>Read-only OPDS server for multiple Calibre libraries.</p>
+  <div class="grid">
+    <section class="panel">
+      <h2>Browse</h2>
+      <ul>
+        <li><a href="/browse/recent">Recent additions</a></li>
+        <li><a href="/browse/updated">Recently updated</a></li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>Libraries</h2>
+      <ul>${libraries}</ul>
+    </section>
+    <section class="panel">
+      <h2>OPDS feeds for reader apps</h2>
+      <ul>
+        <li><a href="/opds">Catalog root</a> — <code>${escapeHtml(config.baseUrl)}/opds</code></li>
+        <li><a href="/opds/recent">Recent additions</a></li>
+        <li><a href="/opds/updated">Recently updated</a></li>
+        <li><code>/opds/search?q=…</code> for search</li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>Server</h2>
+      <ul>
+        <li><strong>Libraries:</strong> ${state.libraries.length}</li>
+        <li><strong>Books:</strong> ${state.books.length}</li>
+        <li><strong>Base URL:</strong> <code>${escapeHtml(config.baseUrl)}</code></li>
+        <li><strong>Last refresh:</strong> ${escapeHtml(state.refreshedAt || "unknown")}</li>
+      </ul>
+    </section>
+  </div>`);
+}
+
+/** Render an HTML browse page with constrained covers and download links. */
+export function renderBookListPage(
+  title: string,
+  entries: BookEntry[],
+  info: PageInfo,
+  basePath: string,
+  options: { libraries?: Library[]; query?: string } = {},
+): string {
+  const cards = entries.map((entry) => renderBookCard(entry)).join("\n");
+  const currentPath = basePath.split("?")[0];
+  return renderPage(title, renderHeader(options.libraries ?? [], currentPath, options.query), `  <h1>${escapeHtml(title)}</h1>
   ${renderPagination(basePath, info)}
   <section class="books">
     ${cards || "<p>No matching books.</p>"}
   </section>
-  ${renderPagination(basePath, info)}
-</body>
-</html>`;
+  ${renderPagination(basePath, info)}`);
 }

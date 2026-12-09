@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { renderAcquisitionFeed } from "./opds.ts";
+import { renderAcquisitionFeed, renderNavigationFeed } from "./opds.ts";
 import type { AppConfig, BookEntry } from "../types.ts";
 
 const config: AppConfig = {
@@ -48,5 +48,19 @@ describe("renderAcquisitionFeed", () => {
     expect(xml).toContain("The Left Hand of Darkness");
     expect(xml).toContain("Hainish Cycle");
     expect(xml).toContain("science fiction");
+  });
+});
+
+describe("OPDS catalog navigation links", () => {
+  test("acquisition feeds link back to the catalog root", () => {
+    const xml = renderAcquisitionFeed(config, "Library: Main", "library/main", [entry]);
+    expect(xml).toMatch(/<link rel="start" type="application\/atom\+xml;profile=opds-catalog;kind=navigation" href="[^"]*\/opds" \/>/);
+    expect(xml).toMatch(/<link rel="up" type="application\/atom\+xml;profile=opds-catalog;kind=navigation" href="[^"]*\/opds" \/>/);
+  });
+
+  test("root navigation feed declares itself as start", () => {
+    const xml = renderNavigationFeed(config, "Root", "root", [{ href: "/opds/recent", title: "Recent" }]);
+    expect(xml).toContain('rel="start"');
+    expect(xml).not.toContain('rel="up"');
   });
 });

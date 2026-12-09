@@ -54,6 +54,8 @@ function renderBookEntry(config: AppConfig, entry: BookEntry): string {
   </entry>`.trim();
 }
 
+const NAV_TYPE = "application/atom+xml;profile=opds-catalog;kind=navigation";
+
 /** Build a minimal OPDS navigation feed. */
 export function renderNavigationFeed(config: AppConfig, title: string, id: string, links: Array<{ href: string; title: string }>): string {
   const updated = new Date().toISOString();
@@ -72,7 +74,8 @@ export function renderNavigationFeed(config: AppConfig, title: string, id: strin
   <id>${xmlEscape(`tag:calibre-opds,2026:${id}`)}</id>
   <title>${xmlEscape(title)}</title>
   <updated>${xmlEscape(updated)}</updated>
-  <link rel="self" href="${xmlEscape(abs(config, "/opds"))}" />
+  <link rel="self" type="${NAV_TYPE}" href="${xmlEscape(abs(config, "/opds"))}" />
+  <link rel="start" type="${NAV_TYPE}" href="${xmlEscape(abs(config, "/opds"))}" />
 ${entries}
 </feed>`;
 }
@@ -107,6 +110,8 @@ export function renderAcquisitionFeed(
   <title>${xmlEscape(title)}</title>
   <updated>${xmlEscape(updated)}</updated>
   <link rel="self" href="${xmlEscape(abs(config, selfPath))}" />
+  <link rel="start" type="${NAV_TYPE}" href="${xmlEscape(abs(config, "/opds"))}" />
+  <link rel="up" type="${NAV_TYPE}" href="${xmlEscape(abs(config, "/opds"))}" />
 ${paginationLinks.join("\n")}
 ${rendered}
 </feed>`;

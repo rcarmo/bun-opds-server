@@ -278,7 +278,7 @@ Bun.serve({
     if (pathname === "/browse/recent") {
       const allRecent = sortByDate(state.books, (entry) => entry.addedAt);
       const paged = paginate(allRecent, url.searchParams.get("page"), url.searchParams.get("pageSize"), 24);
-      return new Response(renderBookListPage("Recent additions", paged.items, paged.info, "/browse/recent"), {
+      return new Response(renderBookListPage("Recent additions", paged.items, paged.info, "/browse/recent", { libraries: state.libraries }), {
         headers: { "Content-Type": "text/html; charset=utf-8" },
       });
     }
@@ -286,7 +286,7 @@ Bun.serve({
     if (pathname === "/browse/updated") {
       const allUpdated = sortByDate(state.books, (entry) => entry.updatedAt || entry.addedAt);
       const paged = paginate(allUpdated, url.searchParams.get("page"), url.searchParams.get("pageSize"), 24);
-      return new Response(renderBookListPage("Recently updated", paged.items, paged.info, "/browse/updated"), {
+      return new Response(renderBookListPage("Recently updated", paged.items, paged.info, "/browse/updated", { libraries: state.libraries }), {
         headers: { "Content-Type": "text/html; charset=utf-8" },
       });
     }
@@ -297,7 +297,7 @@ Bun.serve({
       if (!library) return new Response("Not found", { status: 404 });
       const libraryBooks = sortByDate(state.books.filter((book) => book.librarySlug === librarySlug), (entry) => entry.updatedAt || entry.addedAt);
       const paged = paginate(libraryBooks, url.searchParams.get("page"), url.searchParams.get("pageSize"), 24);
-      return new Response(renderBookListPage(`Library: ${library.name}`, paged.items, paged.info, `/library/${encodeURIComponent(librarySlug)}`), {
+      return new Response(renderBookListPage(`Library: ${library.name}`, paged.items, paged.info, `/library/${encodeURIComponent(librarySlug)}`, { libraries: state.libraries }), {
         headers: { "Content-Type": "text/html; charset=utf-8" },
       });
     }
@@ -307,7 +307,7 @@ Bun.serve({
       const matches = searchBooks(state.books, query, Number.MAX_SAFE_INTEGER);
       const basePath = `/search?q=${encodeURIComponent(query)}`;
       const paged = paginate(matches, url.searchParams.get("page"), url.searchParams.get("pageSize"), 24);
-      return new Response(renderBookListPage(`Search: ${query || "(empty query)"}`, paged.items, paged.info, basePath), {
+      return new Response(renderBookListPage(`Search: ${query || "(empty query)"}`, paged.items, paged.info, basePath, { libraries: state.libraries, query }), {
         headers: { "Content-Type": "text/html; charset=utf-8" },
       });
     }
