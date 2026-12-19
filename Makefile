@@ -16,7 +16,7 @@ ifneq ($(origin PROFILE_ROOT),undefined)
 export PROFILE_ROOT
 endif
 
-.PHONY: help paths tmp-init install start dev typecheck test check profile-test pre-release clean
+.PHONY: help paths tmp-init install start dev typecheck test check compile profile-test pre-release clean
 
 help:
 	@printf '%s\n' \
@@ -28,8 +28,9 @@ help:
 	  'typecheck   run TypeScript validation in an isolated run directory' \
 	  'test        run the ordinary Bun test suite without profiling' \
 	  'check       run ordinary development typecheck and tests' \
+	  'compile     AOT-compile the server with Bun 1.5 into build/bun-opds-server' \
 	  'profile-test profile the real tests and representative workload, retain conclusions, delete raw captures' \
-	  'pre-release run typecheck and mandatory profiling verification' \
+	  'pre-release run typecheck, AOT compile and mandatory profiling verification' \
 	  'clean       reset this project cache/build/tests/logs/runs; requires CONFIRM_CLEAN=$(PROJECT)'
 
 paths:
@@ -55,10 +56,13 @@ test: tmp-init
 
 check: typecheck test
 
+compile: tmp-init
+	@$(RUN) compile bash -c 'bun compile --production index.ts --outfile "$$BUILD_ROOT/bun-opds-server"'
+
 profile-test: tmp-init
 	@./scripts/test-profile.sh
 
-pre-release: typecheck profile-test
+pre-release: typecheck compile profile-test
 
 clean:
 	@test "$(CONFIRM_CLEAN)" = "$(PROJECT)" || { echo 'Refusing cleanup: set CONFIRM_CLEAN=$(PROJECT) after confirming no active job uses the root' >&2; exit 1; }

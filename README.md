@@ -111,18 +111,23 @@ make start
 ```bash
 make dev
 make check       # ordinary development validation
-make pre-release # mandatory CPU/heap profiling before release
+make compile     # ahead-of-time compile to build/bun-opds-server
+make pre-release # typecheck, AOT compile and CPU/heap profiling before release
 ```
+
+Development and release builds need Bun 1.5 or later. `make compile` uses `bun compile`, which type checks the program and compiles it to a native executable for the current platform.
 
 The Makefile routes caches, generated output, test scratch, logs, and per-run temporary files through one project-owned root with stable `cache`, `build`, `tests`, `logs`, and `runs` subdirectories. `PROJECT_TMP_BASE` selects `<base>/bun-opds-server`; a compatible `PROJECT_TMP_ROOT` may select the same path, while invalid or conflicting overrides fail. Without overrides, CI tries `${RUNNER_TEMP}`, the original `${TMPDIR}`, then `/tmp`; local runs try `/workspace/tmp` then `/tmp`, always appending `/bun-opds-server`.
 
-Ordinary `make test` and `make check` runs do not profile. `make pre-release` profiles the real Bun test process plus a representative workload, retains only the analysed conclusion, and immediately deletes raw profiles, heap snapshots, disposable logs, and run scratch. External pre-release runs require an absolute `PROFILE_ROOT`; if it is under project scratch, the only permitted path is `build/profile-conclusions` for concise conclusions. The actual-suite heap report describes final live state rather than cumulative allocation history; Bun 1.4.2 does not expose `alloc_space` or `alloc_objects` here.
+Ordinary `make test` and `make check` runs do not profile. `make pre-release` profiles the real Bun test process plus a representative workload, retains only the analysed conclusion, and immediately deletes raw profiles, heap snapshots, disposable logs, and run scratch. External pre-release runs require an absolute `PROFILE_ROOT`; if it is under project scratch, the only permitted path is `build/profile-conclusions` for concise conclusions. The actual-suite heap report describes final live state rather than cumulative allocation history; Bun does not expose `alloc_space` or `alloc_objects` here.
 
 ## Docker image
 
 Tagged releases publish a container image to:
 
 - `ghcr.io/rcarmo/bun-opds-server`
+
+The image contains the server compiled ahead of time with `bun compile` (Bun 1.5) on a `debian:trixie-slim` base; it does not include the Bun runtime. Because `bun compile` cannot cross-compile, the release workflow builds `linux/amd64` and `linux/arm64` on native GitHub runners, smoke-tests each image, then publishes one multi-arch manifest. The amd64 build uses Bun's x64-baseline toolchain, so it runs on CPUs without AVX2.
 
 ### Run with Docker
 

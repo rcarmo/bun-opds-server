@@ -198,7 +198,7 @@ conclusion="$conclusion_dir/analysis.md"
   printf '\n## Interpretation limits\n\n'
   printf -- '- CPU milliseconds are interval-weighted stack samples, not measured wall or on-CPU duration.\n'
   printf -- '- The actual test heap is final live object/self-size state, not cumulative allocation history.\n'
-  printf -- '- Bun 1.4.2 exposes neither `alloc_space` nor `alloc_objects` in this workflow.\n'
+  printf -- '- The Bun heap snapshot workflow exposes neither `alloc_space` nor `alloc_objects`.\n'
   printf -- '- The representative workload is supplemental; it does not replace profiling the real test process.\n'
 } > "$conclusion"
 

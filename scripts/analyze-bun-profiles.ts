@@ -94,7 +94,7 @@ const report = `## Supplemental representative workload — CPU and heap
 - CPU samples: ${cpuSamples}
 - CPU sampled duration: ${totalCpuMs.toFixed(3)} ms
 - Heap format: Bun end-of-run heap snapshot Markdown.
-- Allocation limitation: Bun 1.4.2 does not expose cumulative allocation-space or allocation-object samples here; the tables report live object counts plus self and retained size.
+- Allocation limitation: Bun does not expose cumulative allocation-space or allocation-object samples here; the tables report live object counts plus self and retained size.
 
 ## CPU — application frames
 

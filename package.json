@@ -1,6 +1,6 @@
 {
   "name": "bun-opds-server",
-  "version": "0.2.14",
+  "version": "0.2.15",
   "description": "Read-only multi-library OPDS server for Calibre, designed for the XteInk X4 with CrossPoint Reader.",
   "license": "MIT",
   "homepage": "https://github.com/rcarmo/bun-opds-server",
@@ -24,6 +24,9 @@
     "cbz",
     "cbr"
   ],
+  "engines": {
+    "bun": ">=1.5.0"
+  },
   "private": true,
   "type": "module",
   "scripts": {
